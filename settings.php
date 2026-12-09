@@ -10,6 +10,14 @@ if ($ADMIN->fulltree) {
         PARAM_TEXT
     ));
 
+    $settings->add(new admin_setting_configtext(
+        'mod_selflearn/selflearn_lti_clientid',
+        get_string('admin::selflearn_lti_clientid', 'mod_selflearn'),
+        get_string('admin::selflearn_lti_clientid_Description', 'mod_selflearn'),
+        '',
+        PARAM_RAW_TRIMMED
+    ));
+
     $oauth2services = \core\oauth2\api::get_all_issuers();
     $choices = [];
     foreach ($oauth2services as $issuer) {

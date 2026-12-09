@@ -29,6 +29,14 @@ class restclient {
         $this->selflearn_website = $config->selflearn_base_url;
         $this->selflearn_rest_api = $config->selflearn_base_url . REST_API;
         
+        // Sign requests with the LTI 1.3 platform key, verified by SelfLearn via /mod/lti/certs.php
+        if (!empty($config->selflearn_lti_clientid)) {
+            $this->client = new curl();
+            $token = self::create_lti_service_token(trim($config->selflearn_lti_clientid));
+            $this->client->setHeader(['Authorization: Bearer ' . $token, 'Accept: application/json']);
+            return;
+        }
+
         // Load OAuth2 service, which is configured to be used with this plugin
         if (empty($config->selflearn_oauth2_provider)) {
             throw new Exception(get_string("error::No OAuth2 provider configured", "mod_selflearn"));
@@ -49,6 +57,30 @@ class restclient {
         if (!$this->client->is_logged_in()) {
             redirect($this->client->get_login_url());
         }
+    }
+
+    /**
+     * Creates a short-lived JWT for the current user, signed with the LTI 1.3 platform key.
+     * @param string $clientid Client ID of the SelfLearn LTI 1.3 tool.
+     * @return string The signed JWT.
+     */
+    private static function create_lti_service_token(string $clientid): string {
+        global $CFG, $USER;
+
+        $now = time();
+        $payload = [
+            'iss' => $CFG->wwwroot,
+            'aud' => $clientid,
+            'sub' => (string) $USER->id,
+            'iat' => $now,
+            'exp' => $now + 60,
+            'jti' => bin2hex(random_bytes(16)),
+            'email' => $USER->email,
+            'preferred_username' => $USER->username,
+        ];
+
+        $privatekey = \mod_lti\local\ltiopenid\jwks_helper::get_private_key();
+        return \Firebase\JWT\JWT::encode($payload, $privatekey['key'], 'RS256', $privatekey['kid']);
     }
 
     /**
